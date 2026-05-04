@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Belghamdi Pro Tracker v6</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0F0D;--bg2:#111916;--bg3:#162118;
+  --surface:#1A2620;--surface2:#1F2E28;
+  --border:rgba(29,158,117,.15);--border2:rgba(29,158,117,.3);
+  --text:#E8F5F0;--text2:#8BB8A8;--text3:#4D7A69;
+  --accent:#1D9E75;--accent2:#15C98A;--glow:rgba(29,158,117,.25);
+  --g2:#0F6E56;--g4:#085041;
+  --gold:#D4A843;--gold2:#F5D080;--goldbg:rgba(212,168,67,.08);
+  --pr:#E8A020;--prbg:rgba(232,160,32,.1);--prbd:rgba(232,160,32,.3);
+  --up:#15C98A;--upbg:rgba(21,201,138,.08);
+  --dn:#E05252;--dnbg:rgba(224,82,82,.08);
+  --font-ar:'IBM Plex Sans Arabic',sans-serif;
+  --font-mono:'Space Mono',monospace;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:20px;
+}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-80px);
+  background:var(--surface2);border:0.5px solid var(--border2);border-radius:100px;
+  padding:10px 20px;font-family:var(--font-ar);font-size:13px;color:var(--text);
+  z-index:9999;pointer-events:none;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .35s;
+  opacity:0;display:flex;align-items:center;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.5);
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* ── SAVE INDICATOR ── */
+#saveIndicator{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  font-family:var(--font-mono);font-size:11px;color:var(--accent);letter-spacing:.08em;
+  opacity:0;transition:opacity .4s;pointer-events:none;display:flex;align-items:center;gap:5px;
+}
+#saveIndicator.show{opacity:1}
+
+/* ── RIPPLE ── */
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.25);transform:scale(0);animation:rippleAnim .5s linear;pointer-events:none}
+@keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+/* ── EXPORT MODAL ── */
+#exportModal{
+  position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9000;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(4px);
+}
+#exportModal.open{display:flex;animation:modalIn .3s ease}
+@keyframes modalIn{from{opacity:0}to{opacity:1}}
+.modal-sheet{
+  background:var(--surface);border:0.5px solid var(--border2);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:700px;
+  padding:1.5rem;max-height:85vh;overflow-y:auto;
+  animation:sheetUp .35s cubic-bezier(.34,1.2,.64,1);
+}
+@keyframes sheetUp{from{transform:translateY(40px)}to{transform:translateY(0)}}
+.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 1.25rem}
+.modal-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:1rem}
+.export-preview{
+  background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--r-md);
+  padding:1rem;font-family:var(--font-mono);font-size:12px;color:var(--text2);
+  white-space:pre-wrap;line-height:1.8;max-height:45vh;overflow-y:auto;
+  direction:ltr;text-align:left;
+}
+.modal-actions{display:flex;gap:8px;margin-top:1rem}
+.modal-btn{
+  flex:1;padding:12px;border-radius:var(--r-md);font-size:13px;font-family:var(--font-ar);
+  font-weight:600;cursor:pointer;border:none;transition:all .2s;
+}
+.modal-btn-copy{background:var(--accent);color:white}
+.modal-btn-copy:hover{background:var(--g2)}
+.modal-btn-close{background:var(--surface2);color:var(--text2);border:0.5px solid var(--border2)}
+.modal-btn-close:hover{background:var(--bg3)}
+.modal-day-tabs{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap}
+.modal-day-tab{
+  padding:5px 12px;border-radius:100px;font-size:11px;font-family:var(--font-mono);
+  cursor:pointer;border:0.5px solid var(--border2);background:var(--bg2);color:var(--text2);
+  transition:all .15s;
+}
+.modal-day-tab.active{background:var(--accent);border-color:var(--accent);color:white}
+
+body{
+  background:var(--bg);color:var(--text);font-family:var(--font-ar);min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 50% -10%,rgba(29,158,117,.12) 0%,transparent 60%),
+    radial-gradient(ellipse 40% 30% at 80% 100%,rgba(8,80,65,.15) 0%,transparent 50%);
+}
+.app{max-width:700px;margin:0 auto;padding:1.5rem 1rem 5rem}
+
+/* ── HERO ── */
+.hero{
+  position:relative;border-radius:var(--r-xl);padding:1.75rem;margin-bottom:1.5rem;
+  overflow:hidden;background:linear-gradient(135deg,var(--bg3) 0%,#0D1F19 50%,#061510 100%);
+  border:0.5px solid var(--border2);
+}
+.hero::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%231D9E75' fill-opacity='0.03'%3E%3Ccircle cx='30' cy='30' r='1'/%3E%3C/g%3E%3C/svg%3E")}
+.hero::after{content:'';position:absolute;top:-60px;right:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(29,158,117,.18) 0%,transparent 70%)}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem;position:relative;z-index:2}
+.hero-brand{display:flex;flex-direction:column;gap:4px}
+.hero-tag{font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--accent);text-transform:uppercase;background:rgba(29,158,117,.12);border:0.5px solid rgba(29,158,117,.25);padding:3px 8px;border-radius:100px;display:inline-block;width:fit-content}
+.hero h1{font-size:22px;font-weight:600;color:var(--text);line-height:1.2}
+.hero h1 span{color:var(--accent)}
+.hero p{font-size:13px;color:var(--text2);margin-top:4px}
+.hero-badge{background:var(--surface2);border:0.5px solid var(--border2);border-radius:var(--r-md);padding:8px 12px;text-align:center;flex-shrink:0}
+.hero-badge-val{font-family:var(--font-mono);font-size:18px;color:var(--accent2);font-weight:700}
+.hero-badge-lbl{font-size:10px;color:var(--text3);margin-top:1px}
+.hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative;z-index:2}
+.hstat{background:rgba(255,255,255,.04);border-radius:var(--r-md);padding:12px 14px;border:0.5px solid var(--border);transition:border-color .2s}
+.hstat:hover{border-color:var(--border2)}
+.hstat-val{font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--text)}
+.hstat-lbl{font-size:11px;color:var(--text3);margin-top:3px}
+.last-session{font-size:11px;color:var(--text3);margin-top:8px;font-family:var(--font-mono);letter-spacing:.04em;display:none;position:relative;z-index:2}
+.last-session.show{display:block}
+.last-session span{color:var(--accent2)}
+.hero-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;position:relative;z-index:2;gap:8px}
+.hero-action-btn{
+  font-size:11px;color:var(--text3);background:rgba(255,255,255,.04);
+  border:0.5px solid var(--border);border-radius:var(--r-sm);padding:6px 12px;
+  cursor:pointer;font-family:var(--font-mono);transition:all .2s;letter-spacing:.04em;
+  display:flex;align-items:center;gap:5px;
+}
+.hero-action-btn:hover{border-color:var(--border2);color:var(--text2);background:rgba(255,255,255,.08)}
+.hero-action-btn.export{color:var(--accent);border-color:rgba(29,158,117,.3)}
+.hero-action-btn.export:hover{background:rgba(29,158,117,.1)}
+.hero-action-btn.danger:hover{border-color:rgba(224,82,82,.4);color:#E05252;background:rgba(224,82,82,.06)}
+
+/* ── PROGRESS TABS (session history nav) ── */
+.prog-tabs{display:flex;gap:8px;margin-bottom:8px}
+.prog-tab{font-size:11px;font-family:var(--font-mono);padding:4px 10px;border-radius:100px;cursor:pointer;border:0.5px solid var(--border);background:var(--bg2);color:var(--text3);transition:all .15s;letter-spacing:.04em}
+.prog-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(29,158,117,.08)}
+
+/* ── DAY NAV ── */
+.day-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1.5rem}
+.day-btn{padding:12px 8px;border-radius:var(--r-lg);border:0.5px solid var(--border);font-size:12px;cursor:pointer;background:var(--surface);color:var(--text2);text-align:center;transition:all .2s;font-family:var(--font-ar);line-height:1.4;position:relative;overflow:hidden}
+.day-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.02) 0%,transparent 100%)}
+.day-btn:hover{border-color:var(--border2);background:var(--surface2)}
+.day-btn .day-en{font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--text);display:block;margin-bottom:3px;position:relative}
+.day-btn .day-ar{font-size:11px;color:var(--text2);display:block;position:relative}
+.day-btn .day-done{font-size:10px;margin-top:5px;color:var(--text3);position:relative}
+.day-btn.active{background:linear-gradient(135deg,var(--g2) 0%,var(--accent) 100%);border-color:var(--accent);box-shadow:0 0 20px var(--glow),0 4px 12px rgba(0,0,0,.3)}
+.day-btn.active .day-en,.day-btn.active .day-ar,.day-btn.active .day-done{color:rgba(255,255,255,.95)}
+.day-btn.has-progress:not(.active){border-color:rgba(29,158,117,.4);background:rgba(29,158,117,.06)}
+.day-btn.has-progress:not(.active) .day-en{color:var(--accent2)}
+.day-btn.has-progress:not(.active) .day-ar{color:var(--accent)}
+
+/* ── PROGRESS BAR ── */
+.prog-row{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;background:var(--surface);padding:14px 18px;border-radius:var(--r-lg);border:0.5px solid var(--border)}
+.prog-label{font-size:12px;color:var(--text3);white-space:nowrap;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
+.prog-track{flex:1;height:6px;background:var(--bg2);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--g2),var(--accent2));border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);position:relative}
+.prog-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:20px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3))}
+.prog-pct{font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--accent2);min-width:36px;text-align:left}
+
+/* ── TIMER ── */
+.timer-bar{background:var(--bg3);border-radius:var(--r-lg);padding:1rem 1.25rem;margin-bottom:1.25rem;display:none;border:0.5px solid var(--g2);position:relative;overflow:hidden}
+.timer-bar::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--accent),var(--g2))}
+.timer-bar.on{display:flex;align-items:center;gap:16px;animation:slideDown .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.timer-icon{width:44px;height:44px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:0.5px solid var(--border2)}
+.timer-icon svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round}
+.timer-info{flex:1}
+.timer-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;font-family:var(--font-mono)}
+.timer-count{font-family:var(--font-mono);font-size:30px;font-weight:700;color:var(--text);letter-spacing:.04em;transition:color .3s}
+.timer-count.urgent{color:#E05252;animation:pulse .6s ease infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.5}}
+.timer-progress{height:3px;background:var(--bg);border-radius:2px;margin-top:6px;overflow:hidden}
+.timer-prog-fill{height:100%;background:linear-gradient(90deg,var(--g2),var(--accent2));border-radius:2px;transition:width 1s linear}
+.timer-skip{padding:8px 16px;background:rgba(255,255,255,.06);border:0.5px solid rgba(255,255,255,.12);border-radius:var(--r-md);color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--font-ar);transition:all .15s}
+.timer-skip:hover{background:rgba(255,255,255,.12);color:var(--text)}
+
+/* ── WARMUP ── */
+.warmup-card{background:var(--goldbg);border:0.5px solid rgba(212,168,67,.25);border-radius:var(--r-lg);padding:1rem 1.25rem;margin-bottom:1.25rem}
+.warmup-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.warmup-icon{width:28px;height:28px;border-radius:50%;background:rgba(212,168,67,.15);display:flex;align-items:center;justify-content:center;font-size:14px;margin-left:8px}
+.warmup-title-wrap{display:flex;align-items:center;gap:2px}
+.warmup-title{font-size:14px;font-weight:600;color:var(--gold2)}
+.warmup-sub{font-size:11px;color:rgba(212,168,67,.6);margin-top:1px}
+.warmup-toggle{font-size:11px;color:var(--gold);cursor:pointer;background:rgba(212,168,67,.1);border:0.5px solid rgba(212,168,67,.2);border-radius:var(--r-sm);padding:4px 10px;font-family:var(--font-ar);transition:all .15s}
+.warmup-toggle:hover{background:rgba(212,168,67,.18)}
+.warmup-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wu-item{background:rgba(255,255,255,.04);border-radius:var(--r-md);padding:10px 12px;border:0.5px solid rgba(212,168,67,.15)}
+.wu-name{font-size:13px;font-weight:500;color:var(--text)}
+.wu-reps{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* ── SECTION ── */
+.section-hd{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.section-hd h2{font-size:16px;font-weight:600;color:var(--text);flex:1}
+.section-badge{font-size:10px;font-family:var(--font-mono);padding:3px 9px;border-radius:100px;background:rgba(29,158,117,.12);color:var(--accent);border:0.5px solid rgba(29,158,117,.2)}
+.section-type{font-size:10px;font-family:var(--font-mono);padding:3px 9px;border-radius:100px;font-weight:700;letter-spacing:.04em}
+.ant-badge{background:rgba(83,74,183,.12);color:#8880E0;border:0.5px solid rgba(83,74,183,.2)}
+.post-badge{background:rgba(153,60,29,.12);color:#E07050;border:0.5px solid rgba(153,60,29,.2)}
+
+/* ── STATS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1.5rem}
+.stat-c{background:var(--surface);border-radius:var(--r-md);padding:14px;border:0.5px solid var(--border);text-align:center}
+.stat-v{font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--text)}
+.stat-l{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* ── EX CARD ── */
+.ex-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r-lg);margin-bottom:10px;overflow:hidden;transition:border-color .25s,box-shadow .25s;animation:cardIn .3s cubic-bezier(.34,1.2,.64,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.ex-card:hover{border-color:var(--border2)}
+.ex-card.done{border-color:rgba(29,158,117,.5);background:rgba(29,158,117,.06);box-shadow:0 0 16px rgba(29,158,117,.08)}
+.ex-card.just-completed{animation:popDone .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popDone{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
+.ex-header{display:flex;align-items:center;gap:12px;padding:16px;cursor:pointer}
+.ex-num{width:32px;height:32px;border-radius:var(--r-sm);background:var(--bg);border:0.5px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--text3);transition:all .35s cubic-bezier(.34,1.56,.64,1)}
+.ex-card.done .ex-num{background:var(--accent);border-color:var(--accent);color:white;box-shadow:0 0 12px var(--glow)}
+.ex-info{flex:1;min-width:0}
+.ex-name{font-size:14px;font-weight:600;color:var(--text);transition:color .2s}
+.ex-card.done .ex-name{color:var(--accent2)}
+.ex-sub{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.pill{font-size:10px;padding:2px 8px;border-radius:100px;font-weight:500;font-family:var(--font-mono)}
+.pill-s{background:rgba(29,158,117,.12);color:var(--accent);border:0.5px solid rgba(29,158,117,.2)}
+.pill-r{background:rgba(212,168,67,.1);color:var(--gold);border:0.5px solid rgba(212,168,67,.2)}
+.pill-rest{background:var(--bg);color:var(--text3);border:0.5px solid var(--border)}
+.pill-wu{background:rgba(83,74,183,.1);color:#8880E0;border:0.5px solid rgba(83,74,183,.2)}
+.pill-pr{background:var(--prbg);color:var(--pr);border:0.5px solid var(--prbd);animation:prPop .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes prPop{from{transform:scale(0)}to{transform:scale(1)}}
+.ex-chevron{color:var(--text3);font-size:10px;transition:transform .25s;flex-shrink:0;width:24px;height:24px;border-radius:var(--r-sm);background:var(--bg);border:0.5px solid var(--border);display:flex;align-items:center;justify-content:center}
+.ex-chevron.open{transform:rotate(180deg)}
+
+/* ── EX BODY ── */
+.ex-body{border-top:0.5px solid var(--border);display:none}
+.ex-body.open{display:block;animation:bodyOpen .25s ease both}
+@keyframes bodyOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.sets-area{padding:16px 16px 12px}
+.sets-cols{display:grid;grid-template-columns:24px 1fr 1fr 60px 36px;gap:6px;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:0.5px solid var(--border)}
+.col-hd{font-family:var(--font-mono);font-size:10px;color:var(--text3);text-align:center;text-transform:uppercase;letter-spacing:.06em}
+.col-hd:first-child{text-align:right}
+
+/* ── SET ROW ── */
+.set-row{display:grid;grid-template-columns:24px 1fr 1fr 60px 36px;gap:6px;align-items:center;padding:4px 0;border-radius:var(--r-sm);transition:background .2s}
+.set-row.done-row{background:rgba(29,158,117,.04)}
+.set-num{font-family:var(--font-mono);font-size:11px;color:var(--text3);text-align:center;font-weight:700}
+.set-in{height:36px;border:0.5px solid var(--border2);border-radius:var(--r-sm);padding:0 8px;font-size:13px;width:100%;background:var(--bg2);color:var(--text);font-family:var(--font-mono);text-align:center;transition:border-color .15s,box-shadow .15s,background .2s}
+.set-in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.set-in.done-in{border-color:rgba(29,158,117,.3);background:rgba(29,158,117,.06);color:var(--accent2)}
+
+/* ── PREV WEIGHT CELL ── */
+.set-prev{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:36px;border-radius:var(--r-sm);padding:0 4px;
+  font-family:var(--font-mono);font-size:10px;text-align:center;line-height:1.3;
+}
+.set-prev-val{font-weight:700;font-size:11px}
+.set-prev-lbl{font-size:9px;opacity:.7}
+.prev-same{color:var(--text3);background:rgba(255,255,255,.03);border:0.5px solid var(--border)}
+.prev-up{color:var(--up);background:var(--upbg);border:0.5px solid rgba(21,201,138,.2)}
+.prev-down{color:var(--dn);background:var(--dnbg);border:0.5px solid rgba(224,82,82,.2)}
+.prev-new{color:var(--text3);background:transparent;font-size:9px}
+
+.set-tick{width:36px;height:36px;border-radius:var(--r-sm);border:0.5px solid var(--border2);background:var(--bg2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:14px;transition:all .25s cubic-bezier(.34,1.56,.64,1);flex-shrink:0;position:relative;overflow:hidden}
+.set-tick:hover{border-color:var(--accent);color:var(--accent);background:rgba(29,158,117,.08)}
+.set-tick.done{background:var(--accent);border-color:var(--accent);color:white;box-shadow:0 0 12px var(--glow)}
+.set-tick.done:hover{background:var(--g2)}
+
+.add-set{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--accent);cursor:pointer;background:none;border:none;font-family:var(--font-ar);padding:6px 0;margin-top:4px;opacity:.7;transition:opacity .15s}
+.add-set:hover{opacity:1}
+
+/* ── EX FOOTER ── */
+.ex-footer{padding:14px 16px;border-top:0.5px solid var(--border);background:var(--bg2)}
+.alts-row{font-size:12px;color:var(--text3);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.alts-row strong{color:var(--text2);font-weight:500}
+.alts-label{font-size:10px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.note-block{font-size:12px;color:var(--gold2);background:var(--goldbg);border-radius:var(--r-md);padding:10px 14px;border:0.5px solid rgba(212,168,67,.2);margin-bottom:10px;display:flex;gap:8px;align-items:flex-start;line-height:1.6}
+.note-icon{font-size:14px;flex-shrink:0;margin-top:1px}
+.rest-btn{width:100%;padding:10px;background:rgba(29,158,117,.1);color:var(--accent);border:0.5px solid rgba(29,158,117,.25);border-radius:var(--r-md);cursor:pointer;font-size:13px;font-family:var(--font-ar);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s}
+.rest-btn:hover{background:rgba(29,158,117,.18);box-shadow:0 0 12px var(--glow)}
+
+/* ── YOUTUBE BTN ── */
+.yt-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 14px;border-radius:var(--r-md);font-size:12px;font-weight:600;
+  font-family:var(--font-ar);cursor:pointer;text-decoration:none;
+  background:rgba(255,0,0,.1);color:#FF4444;border:0.5px solid rgba(255,0,0,.25);
+  transition:all .2s;margin-bottom:8px;width:100%;justify-content:center;
+}
+.yt-btn:hover{background:rgba(255,0,0,.2);box-shadow:0 0 12px rgba(255,0,0,.15);color:#FF6666}
+.yt-btn svg{flex-shrink:0}
+.yt-alts{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.yt-alt{
+  flex:1;min-width:120px;display:inline-flex;align-items:center;gap:5px;
+  padding:6px 10px;border-radius:var(--r-sm);font-size:11px;font-weight:500;
+  font-family:var(--font-ar);cursor:pointer;text-decoration:none;
+  background:rgba(255,255,255,.04);color:var(--text2);border:0.5px solid var(--border2);
+  transition:all .2s;justify-content:center;
+}
+.yt-alt:hover{background:rgba(255,0,0,.08);color:#FF6666;border-color:rgba(255,0,0,.2)}
+.yt-alts-lbl{font-size:10px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+
+/* ── BEST SET BANNER ── */
+.best-banner{
+  display:none;align-items:center;gap:8px;padding:8px 12px;
+  background:var(--prbg);border:0.5px solid var(--prbd);border-radius:var(--r-md);
+  margin-bottom:8px;font-size:12px;color:var(--pr);font-family:var(--font-mono);
+}
+.best-banner.show{display:flex;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ── FINISH ── */
+.finish-wrap{margin-top:2rem}
+.finish-btn{width:100%;padding:18px;background:linear-gradient(135deg,var(--g2) 0%,var(--accent) 100%);color:white;border:none;border-radius:var(--r-xl);font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font-ar);letter-spacing:.02em;transition:all .2s;box-shadow:0 4px 20px rgba(29,158,117,.3);position:relative;overflow:hidden}
+.finish-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.12) 0%,transparent 60%)}
+.finish-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(29,158,117,.4)}
+.finish-btn:active{transform:translateY(0)}
+.done-banner{background:rgba(29,158,117,.06);border:0.5px solid var(--accent);border-radius:var(--r-xl);padding:2rem;text-align:center;margin-top:1rem;display:none}
+.done-banner.show{display:block;animation:fadeUp .5s cubic-bezier(.34,1.2,.64,1)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.done-ring{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--g2),var(--accent));margin:0 auto 16px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 30px rgba(29,158,117,.4);animation:ringPop .5s .1s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes ringPop{from{transform:scale(0)}to{transform:scale(1)}}
+.done-ring svg{width:28px;height:28px;stroke:white;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.done-banner h2{font-size:20px;font-weight:700;color:var(--accent2);margin-bottom:8px}
+.done-banner p{font-size:13px;color:var(--text2);line-height:1.6}
+.done-confetti{font-size:24px;margin-bottom:8px}
+.done-date{font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-top:10px;letter-spacing:.06em}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:2px}
+
+/* ── v6: PARTICLE CANVAS ── */
+#particleCanvas{position:fixed;inset:0;pointer-events:none;z-index:8000;display:none}
+#particleCanvas.active{display:block}
+
+/* ── v6: SPRING BUTTON PRESS ── */
+.day-btn:active,.finish-btn:active,.rest-btn:active{transform:scale(.96);transition:transform .08s}
+.hero-action-btn:active,.hero-alarm-btn:active{transform:scale(.93);transition:transform .08s}
+.set-tick:active:not(.done){transform:scale(.82);transition:transform .08s}
+.warmup-toggle:active,.modal-btn:active,.alarm-btn:active,.alarm-preset:active{transform:scale(.95);transition:transform .08s}
+
+/* ── v6: SET DONE BURST ── */
+.set-tick.just-ticked{animation:tickPop .45s cubic-bezier(.34,1.9,.64,1)}
+@keyframes tickPop{0%{transform:scale(1)}35%{transform:scale(1.5)}65%{transform:scale(.88)}100%{transform:scale(1)}}
+
+/* ── v6: EX COMPLETE GLOW ── */
+.ex-card.just-completed{animation:cardGlow .7s ease}
+@keyframes cardGlow{0%{box-shadow:0 0 0 rgba(21,201,138,0)}45%{box-shadow:0 0 40px rgba(21,201,138,.55),0 0 70px rgba(21,201,138,.2)}100%{box-shadow:0 0 16px rgba(21,201,138,.08)}}
+
+/* ── v6: LONG PRESS PROGRESS RING ── */
+.set-tick .lp-ring{
+  position:absolute;inset:-3px;border-radius:50%;
+  background:conic-gradient(#E05252 0%,transparent 0%);
+  opacity:0;pointer-events:none;transition:opacity .1s;
+}
+.set-tick.long-pressing .lp-ring{opacity:1}
+
+/* ── v6: SWIPE ROW ── */
+.set-row{position:relative;touch-action:pan-y;user-select:none}
+.swipe-bg{position:absolute;inset:0;border-radius:var(--r-sm);display:flex;align-items:center;padding:0 12px;font-size:13px;font-weight:700;opacity:0;transition:opacity .15s;pointer-events:none}
+.swipe-bg.right{background:rgba(21,201,138,.15);color:var(--accent2);justify-content:flex-start}
+.swipe-bg.left{background:rgba(224,82,82,.1);color:#E05252;justify-content:flex-end}
+
+/* ── v6: ALARM MODAL ── */
+#alarmModal{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9100;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(6px);
+}
+#alarmModal.open{display:flex;animation:modalIn .3s ease}
+.alarm-sheet{
+  background:var(--surface);border:0.5px solid var(--border2);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:700px;
+  padding:1.75rem 1.5rem 2rem;
+  animation:sheetUp .35s cubic-bezier(.34,1.2,.64,1);
+}
+.alarm-title{font-size:17px;font-weight:700;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.alarm-sub{font-size:12px;color:var(--text2);margin-bottom:1.5rem}
+.alarm-time-display{
+  font-family:var(--font-mono);font-size:52px;font-weight:700;color:var(--accent2);
+  text-align:center;padding:1.25rem;background:var(--bg2);border-radius:var(--r-lg);
+  border:0.5px solid var(--border2);margin-bottom:1rem;letter-spacing:.04em;
+  transition:border-color .2s;
+}
+.alarm-time-display input[type=time]{
+  background:none;border:none;outline:none;font:inherit;color:inherit;
+  letter-spacing:.04em;width:100%;text-align:center;cursor:pointer;
+  color-scheme:dark;
+}
+.alarm-presets{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap}
+.alarm-preset{
+  padding:8px 16px;border-radius:100px;font-size:12px;font-family:var(--font-mono);
+  cursor:pointer;border:0.5px solid var(--border2);background:var(--bg2);color:var(--text2);
+  transition:all .15s;letter-spacing:.04em;
+}
+.alarm-preset:hover,.alarm-preset.active{background:rgba(29,158,117,.12);border-color:var(--accent);color:var(--accent)}
+.alarm-label-row{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem}
+.alarm-label-in{
+  flex:1;height:40px;border:0.5px solid var(--border2);border-radius:var(--r-md);
+  padding:0 12px;font-size:13px;background:var(--bg2);color:var(--text);
+  font-family:var(--font-ar);
+}
+.alarm-label-in:focus{outline:none;border-color:var(--accent)}
+.alarm-list{margin-bottom:1rem;max-height:220px;overflow-y:auto}
+.alarm-item{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--r-md);
+  margin-bottom:6px;
+}
+.alarm-item-time{font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--text);min-width:60px}
+.alarm-item-label{flex:1;font-size:12px;color:var(--text2)}
+.alarm-item-toggle{width:40px;height:22px;border-radius:11px;background:var(--bg3);border:0.5px solid var(--border2);cursor:pointer;position:relative;transition:background .2s,border-color .2s;flex-shrink:0}
+.alarm-item-toggle.on{background:var(--accent);border-color:var(--accent)}
+.alarm-item-toggle::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:white;transition:transform .2s}
+.alarm-item-toggle.on::after{transform:translateX(18px)}
+.alarm-item-del{width:28px;height:28px;border-radius:var(--r-sm);background:rgba(224,82,82,.08);border:0.5px solid rgba(224,82,82,.2);color:#E05252;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;transition:all .15s}
+.alarm-item-del:hover{background:rgba(224,82,82,.2)}
+.alarm-actions{display:flex;gap:8px}
+.alarm-btn{
+  flex:1;padding:13px;border-radius:var(--r-md);font-size:14px;font-family:var(--font-ar);
+  font-weight:600;cursor:pointer;border:none;transition:all .2s;
+}
+.alarm-btn-set{background:linear-gradient(135deg,var(--g2),var(--accent));color:white}
+.alarm-btn-set:hover{opacity:.88}
+.alarm-btn-close{background:var(--surface2);color:var(--text2);border:0.5px solid var(--border2)}
+
+/* ── v6: ALARM RINGING ── */
+#alarmRing{
+  position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.92);
+  display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+  backdrop-filter:blur(10px);
+}
+#alarmRing.ringing{display:flex;animation:ringFadeIn .3s ease}
+@keyframes ringFadeIn{from{opacity:0}to{opacity:1}}
+.ring-icon{font-size:64px;animation:ringBounce .5s ease infinite alternate}
+@keyframes ringBounce{from{transform:scale(1) rotate(-10deg)}to{transform:scale(1.18) rotate(10deg)}}
+.ring-time{font-family:var(--font-mono);font-size:52px;font-weight:700;color:white;letter-spacing:.04em}
+.ring-label{font-size:15px;color:rgba(255,255,255,.65);font-family:var(--font-ar)}
+.ring-dismiss{
+  margin-top:10px;padding:15px 44px;background:var(--accent);color:white;
+  border:none;border-radius:100px;font-size:15px;font-weight:700;font-family:var(--font-ar);
+  cursor:pointer;animation:ringBtnPulse 1s ease infinite alternate;
+}
+@keyframes ringBtnPulse{from{box-shadow:0 0 0 rgba(29,158,117,0)}to{box-shadow:0 0 36px rgba(29,158,117,.9)}}
+
+/* ── v6: ALARM HERO BTN ── */
+.hero-alarm-btn{
+  font-size:11px;color:var(--accent);background:rgba(29,158,117,.08);
+  border:0.5px solid rgba(29,158,117,.3);border-radius:var(--r-sm);padding:6px 12px;
+  cursor:pointer;font-family:var(--font-mono);transition:all .2s;letter-spacing:.04em;
+  display:flex;align-items:center;gap:5px;
+}
+.hero-alarm-btn:hover{background:rgba(29,158,117,.16);border-color:var(--accent)}
+.hero-alarm-btn.has-alarm{color:var(--gold);background:rgba(212,168,67,.08);border-color:rgba(212,168,67,.3)}
+.hero-alarm-btn.has-alarm:hover{background:rgba(212,168,67,.16)}
+
+@media(max-width:480px){
+  .day-nav{grid-template-columns:repeat(2,1fr)}
+  .warmup-grid{grid-template-columns:1fr}
+  .hstat-val{font-size:17px}
+  .sets-cols,.set-row{grid-template-columns:20px 1fr 1fr 52px 34px}
+}
+</style>
+
+<!-- TOAST -->
+<div id="toast"><span id="toast-icon">✓</span><span id="toast-msg"></span></div>
+<div id="saveIndicator">
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+  SAVED
+</div>
+
+<!-- PARTICLE CANVAS -->
+<canvas id="particleCanvas"></canvas>
+
+<!-- ALARM RINGING OVERLAY -->
+<div id="alarmRing">
+  <div class="ring-icon">⏰</div>
+  <div class="ring-time" id="ringTime">07:00</div>
+  <div class="ring-label" id="ringLabel">وقت التمرين!</div>
+  <button class="ring-dismiss" onclick="dismissAlarm()">إيقاف المنبه</button>
+</div>
+
+<!-- ALARM MODAL -->
+<div id="alarmModal">
+  <div class="alarm-sheet">
+    <div class="modal-handle"></div>
+    <div class="alarm-title">⏰ المنبه</div>
+    <div class="alarm-sub">اضبط منبه يصحّيك عشان التمرين</div>
+    <div class="alarm-time-display">
+      <input type="time" id="alarmTimeInput" value="07:00">
+    </div>
+    <div class="alarm-presets" id="alarmPresets">
+      <div class="alarm-preset" onclick="setAlarmPreset('06:00')">6:00 ص</div>
+      <div class="alarm-preset" onclick="setAlarmPreset('07:00')">7:00 ص</div>
+      <div class="alarm-preset" onclick="setAlarmPreset('08:00')">8:00 ص</div>
+      <div class="alarm-preset" onclick="setAlarmPreset('17:00')">5:00 م</div>
+      <div class="alarm-preset" onclick="setAlarmPreset('18:00')">6:00 م</div>
+      <div class="alarm-preset" onclick="setAlarmPreset('20:00')">8:00 م</div>
+    </div>
+    <div class="alarm-label-row">
+      <input class="alarm-label-in" type="text" id="alarmLabelInput" placeholder="اسم المنبه (اختياري) — مثلاً: تمرين الصبح">
+    </div>
+    <div class="alarm-list" id="alarmList"></div>
+    <div class="alarm-actions">
+      <button class="alarm-btn alarm-btn-set" onclick="addAlarm()">+ إضافة منبه</button>
+      <button class="alarm-btn alarm-btn-close" onclick="closeAlarmModal()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div id="exportModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📤 تصدير ملخص التمرين</div>
+    <div class="modal-day-tabs" id="exportTabs"></div>
+    <div class="export-preview" id="exportPreview"></div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-copy" onclick="copyExport()">📋 نسخ النص</button>
+      <button class="modal-btn modal-btn-close" onclick="closeExport()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-top">
+    <div class="hero-brand">
+      <div class="hero-tag">BELGHAMDI SPLITS v6</div>
+      <h1>Anterior <span>×</span> Posterior</h1>
+      <p>سجّل أوزانك وتابع تقدمك في كل تمرين</p>
+    </div>
+    <div class="hero-badge">
+      <div class="hero-badge-val" id="hs-pct">0%</div>
+      <div class="hero-badge-lbl">اليوم</div>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="hstat"><div class="hstat-val" id="hs-days">4</div><div class="hstat-lbl">أيام تمرين</div></div>
+    <div class="hstat"><div class="hstat-val" id="hs-sets">0</div><div class="hstat-lbl">مجاميع مكتملة</div></div>
+    <div class="hstat"><div class="hstat-val" id="hs-total">0</div><div class="hstat-lbl">إجمالي المجاميع</div></div>
+  </div>
+  <div class="last-session" id="lastSession"></div>
+  <div class="hero-actions">
+    <button class="hero-action-btn export" onclick="openExport()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      تصدير الملخص
+    </button>
+    <button class="hero-alarm-btn" id="alarmHeroBtn" onclick="openAlarmModal()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/><path d="M5 3L3 5M21 3l-2 2"/></svg>
+      <span id="alarmBtnLabel">منبه</span>
+    </button>
+    <button class="hero-action-btn danger" onclick="clearAllData()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+      مسح البيانات
+    </button>
+  </div>
+</div>
+
+<!-- DAY NAV -->
+<div class="day-nav" id="dayNav"></div>
+
+<!-- PROGRESS -->
+<div class="prog-row">
+  <span class="prog-label">تقدم</span>
+  <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+  <span class="prog-pct" id="progPct">0%</span>
+</div>
+
+<!-- TIMER -->
+<div class="timer-bar" id="timerBar">
+  <div class="timer-icon">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+  </div>
+  <div class="timer-info">
+    <div class="timer-label">وقت الراحة</div>
+    <div class="timer-count" id="timerCount">3:00</div>
+    <div class="timer-progress"><div class="timer-prog-fill" id="timerProgFill" style="width:100%"></div></div>
+  </div>
+  <button class="timer-skip" onclick="skipRest()">تخطي ←</button>
+</div>
+
+<div id="warmupArea"></div>
+<div id="statsArea"></div>
+<div id="exArea"></div>
+
+<!-- FINISH -->
+<div class="finish-wrap">
+  <button class="finish-btn" onclick="finishDay()">✓ إنهاء التمرين وحفظه</button>
+  <div class="done-banner" id="doneBanner">
+    <div class="done-confetti">🏆</div>
+    <div class="done-ring"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+    <h2>تمرين ممتاز!</h2>
+    <p>خلصت التمرين بنجاح. ارتاح كويس وادي جسمك وقت يتعافى.</p>
+    <div class="done-date" id="doneDate"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   DATA — نظام التمارين محفوظ بالكامل بدون تغيير
+══════════════════════════════════════════════════ */
+const W={
+  "Anterior A":{ar:"جزء أمامي أ",type:"ant",ex:[
+    {n:"Machine Shoulder Press",wu:"1~2",s:1,r:"6~8",rest:300,a1:"DB Shoulder Press",a1v:"https://youtube.com/shorts/iXgTZx1RKrY",a2:"Smith Shoulder Press",a2v:"",note:"حاول متعملش ارش بزياده وتقلبه صدر اكتر من كتف",v:"https://youtube.com/shorts/DtJY_WLvH7Q"},
+    {n:"Chest Press Machine",wu:"1~2",s:3,r:"6~10",rest:300,a1:"DB Flat Press",a1v:"https://youtube.com/shorts/jmlQ7szxTqg",a2:"Smith Flat Press",a2v:"https://www.youtube.com/shorts/pbOihKgGiwQ",note:"",v:"https://youtube.com/shorts/dnp30xZH2UI"},
+    {n:"Hack Squat",wu:"1~3",s:2,r:"5~8",rest:300,a1:"Smith Squat",a1v:"https://www.youtube.com/shorts/auTv65tBsu8",a2:"Leg Press",a2v:"https://youtube.com/shorts/G5SNv5uM84Q",note:"120 درجه من ثني الركبه يكفي لاستهداف الكوادز",v:"https://youtube.com/shorts/UzXKN92fujQ"},
+    {n:"Machine Lateral Raises",wu:"1~2",s:3,r:"6~8",rest:300,a1:"Cable Lateral Raises",a1v:"https://youtube.com/shorts/WF9oZyEHnU4",a2:"DB Lateral Raises",a2v:"https://youtube.com/shorts/AMK2ju7Q68c",note:"حاول الحركه تبقي طالعه من كتفك لوحده مش جسمك كله",v:"https://youtube.com/shorts/ay-KscqBbd8"},
+    {n:"Overhead Extension",wu:"0",s:2,r:"6~10",rest:300,a1:"DB Skull Crusher",a1v:"https://www.youtube.com/shorts/mAAJpc4Gwiw",a2:"",a2v:"",note:"لو كوعك وجعك العب بوش داون",v:"https://youtube.com/shorts/0sNnjugunwo"},
+    {n:"Butterfly",wu:"1~2",s:1,r:"6~10",rest:0,a1:"",a1v:"",a2:"",a2v:"",note:"",v:""},
+    {n:"Lat Pulldown Crunches",wu:"0",s:2,r:"6~10",rest:300,a1:"Cable Crunch",a1v:"https://www.youtube.com/shorts/hC35L2es1bs",a2:"",a2v:"",note:"ركز ان الحركه تبقي طالعه من تني وفرد عمودك الفقري",v:"https://youtube.com/shorts/PoJb1yOd6Y4"},
+    {n:"Leg Extension",wu:"1~2",s:1,r:"8~12",rest:300,a1:"",a1v:"",a2:"",a2v:"",note:"لو الجهاز مش موجود العب BANDED LEG EXTENSION",v:"https://youtube.com/shorts/feQt2tJe_ks"},
+  ]},
+  "Posterior A":{ar:"جزء خلفي أ",type:"post",ex:[
+    {n:"T Bar Row",wu:"1~2",s:2,r:"5~7",rest:300,a1:"Incline DB Row",a1v:"https://youtube.com/shorts/tDJ1930wyyA",a2:"Cable Row",a2v:"https://youtube.com/shorts/cYITDnHHoUs",note:"افتح كيعانك لبره علي قد متقدر",v:"https://youtube.com/shorts/d0n2wyqP_0U"},
+    {n:"Machine Wide Grip Lat Pulldown",wu:"1~3",s:3,r:"6~8",rest:300,a1:"Cable Wide Grip Lat Pulldown",a1v:"https://youtube.com/shorts/EZyiohrj6AQ",a2:"",a2v:"",note:"ركز ف مسار كوعك وانك بتضم كتافك علي بعض",v:"https://youtube.com/shorts/z9qcfPgQ4x0"},
+    {n:"RDL",wu:"1~3",s:1,r:"5~8",rest:300,a1:"Hip Extension",a1v:"https://youtube.com/shorts/hnLjsUQsNQA",a2:"Hip Thrust",a2v:"https://youtube.com/shorts/WQGSajC_-tY",note:"",v:"https://youtube.com/shorts/Nc14nw0tRGw"},
+    {n:"SA Rear Delt Flies",wu:"0",s:1,r:"6~10",rest:300,a1:"Reverse Pec Dec",a1v:"https://www.youtube.com/shorts/p7PBTzvja4w",a2:"",a2v:"",note:"فك لوحين كتفك من قبل متبدا الحركه",v:"https://youtube.com/shorts/-FNusuPYDkM"},
+    {n:"Seated Leg Curl",wu:"1~2",s:2,r:"8~12",rest:300,a1:"Lying Leg Curl",a1v:"https://youtube.com/shorts/fsjmpp8SZIQ",a2:"",a2v:"",note:"لو الجهازين مش موجودين العبه SLDL",v:"https://youtube.com/shorts/j1nMlG_e79c"},
+    {n:"Preacher Curl Machine",wu:"0",s:2,r:"6~10",rest:300,a1:"Face In Curls",a1v:"https://www.youtube.com/shorts/vzpN3HajYdU",a2:"",a2v:"",note:"بلاش مدي حركي زياده من الكتف ومتمرجحش جسمك",v:"https://www.youtube.com/shorts/Lphh3LsNTwk"},
+    {n:"Leg Press Calf Raises",wu:"1~2",s:2,r:"5~7",rest:300,a1:"Smith Calf Raises",a1v:"https://www.youtube.com/shorts/8YuFuc9gqYg",a2:"",a2v:"",note:"",v:"https://youtube.com/shorts/wfFMMCjSDDg"},
+    {n:"Wrist Curls",wu:"0",s:2,r:"6~10",rest:300,a1:"",a1v:"",a2:"",a2v:"",note:"فط صوابعك تحت ف الاستطاله واختار وزن يخليك تعمل انقباض كامل",v:"https://youtube.com/shorts/2jGS_GuSA90"},
+  ]},
+  "Anterior B":{ar:"جزء أمامي ب",type:"ant",ex:[
+    {n:"Incline Chest Press Machine",wu:"1~2",s:2,r:"6~10",rest:300,a1:"DB Incline Press",a1v:"https://www.youtube.com/shorts/YaDodATLCDY",a2:"Smith Incline Press",a2v:"https://www.youtube.com/shorts/pXnB5KhUxsQ",note:"لو الجيم يسمح تلعب ع الكيبل",v:"https://youtube.com/shorts/Z5SvP3R_Szg"},
+    {n:"Machine Shoulder Press",wu:"1~2",s:2,r:"6~8",rest:300,a1:"DB Shoulder Press",a1v:"https://www.youtube.com/shorts/iXgTZx1RKrY",a2:"Smith Shoulder Press",a2v:"",note:"حاول متعملش ارش بزياده",v:"https://youtube.com/shorts/DtJY_WLvH7Q"},
+    {n:"Leg Extension",wu:"1~2",s:3,r:"8~12",rest:300,a1:"",a1v:"",a2:"",a2v:"",note:"لو الجهاز مش موجود العب BANDED LEG EXTENSION",v:"https://youtube.com/shorts/feQt2tJe_ks"},
+    {n:"Cable Lateral Raises",wu:"1~2",s:2,r:"6~8",rest:300,a1:"DB Lateral Raises",a1v:"https://youtube.com/shorts/AMK2ju7Q68c",a2:"",a2v:"",note:"ياريت يبقي ع الكابل متبدلهوش",v:"https://youtube.com/shorts/WF9oZyEHnU4"},
+    {n:"SA Tricep Pushdown",wu:"0",s:3,r:"6~10",rest:300,a1:"Double Rope Pushdown",a1v:"https://youtube.com/shorts/qMen5GVP5fo",a2:"",a2v:"",note:"متدخلش الكور بزياده وتتمرجح — فرد للكوع فقط",v:"https://www.youtube.com/shorts/Uliit9B7Xpg"},
+    {n:"Butterfly",wu:"1~2",s:1,r:"6~10",rest:0,a1:"Cable Fly",a1v:"",a2:"",a2v:"",note:"لو قربت الوزن ناحيه كوعك يبقي افضل",v:""},
+    {n:"Hip Adduction",wu:"1~2",s:1,r:"6~8",rest:300,a1:"Cable Hip Adduction",a1v:"https://youtube.com/shorts/jsNc9yG2x_Q",a2:"",a2v:"",note:"ثبت نفسك بالمقبض كويس ومتحركش نفسك ع الجهاز",v:"https://youtube.com/shorts/qfiyJLkQC3s"},
+    {n:"Reverse Grip Curls",wu:"0",s:2,r:"6~10",rest:300,a1:"DB Reverse Curl",a1v:"",a2:"Barbell Reverse Curl",a2v:"",note:"تقدر تغيير القبضات براحتك",v:"https://youtube.com/shorts/DhRUGDH2NRw"},
+  ]},
+  "Posterior B":{ar:"جزء خلفي ب",type:"post",ex:[
+    {n:"T Bar Row",wu:"1~2",s:2,r:"5~7",rest:300,a1:"Incline DB Row",a1v:"https://youtube.com/shorts/tDJ1930wyyA",a2:"Cable Row",a2v:"https://youtube.com/shorts/cYITDnHHoUs",note:"افتح كيعانك لبره علي قد متقدر",v:"https://youtube.com/shorts/d0n2wyqP_0U"},
+    {n:"SA Lat Row",wu:"1~3",s:2,r:"6~8",rest:300,a1:"Cable SA Lat Row",a1v:"https://youtube.com/shorts/o5Np1jY_mPU",a2:"DB SA Lat Row",a2v:"https://youtube.com/shorts/ibFuncziJLE",note:"بلاش تقعد تلف حوالين نفسك — ثبات جسمك طول الوقت",v:"https://youtube.com/shorts/nXwinX8Mf0Y"},
+    {n:"Face Away Curl",wu:"0",s:2,r:"6~10",rest:300,a1:"DB Curls",a1v:"https://youtube.com/shorts/x1SHMISDxxU",a2:"",a2v:"",note:"خلي الحركه كلها جايه من كوعك",v:"https://youtube.com/shorts/ydM2_VRtEes"},
+    {n:"RDL",wu:"1~3",s:1,r:"5~8",rest:300,a1:"Hip Extension",a1v:"https://youtube.com/shorts/hnLjsUQsNQA",a2:"Hip Thrust",a2v:"https://youtube.com/shorts/WQGSajC_-tY",note:"",v:"https://youtube.com/shorts/Nc14nw0tRGw"},
+    {n:"SA Rear Delt Flies",wu:"0",s:1,r:"6~10",rest:300,a1:"Reverse Pec Dec",a1v:"https://www.youtube.com/shorts/p7PBTzvja4w",a2:"",a2v:"",note:"فك لوحين كتفك من قبل متبدا الحركه",v:"https://youtube.com/shorts/-FNusuPYDkM"},
+    {n:"Cable Shrugs",wu:"1",s:1,r:"6~10",rest:0,a1:"",a1v:"",a2:"",a2v:"",note:"بدله ب اي تمرين براحتك — مش فارقه",v:"https://www.youtube.com/shorts/S9OXkqZB_uc"},
+    {n:"Seated Leg Curl",wu:"1~2",s:2,r:"8~12",rest:300,a1:"Lying Leg Curl",a1v:"https://youtube.com/shorts/fsjmpp8SZIQ",a2:"",a2v:"",note:"لو الجهازين مش موجودين العبه SLDL",v:"https://youtube.com/shorts/j1nMlG_e79c"},
+    {n:"Leg Press Calf Raises",wu:"1~2",s:2,r:"5~7",rest:300,a1:"Smith Calf Raises",a1v:"https://www.youtube.com/shorts/8YuFuc9gqYg",a2:"",a2v:"",note:"",v:"https://youtube.com/shorts/wfFMMCjSDDg"},
+  ]}
+};
+const WU_EX=[
+  {n:"Pallof Press",r:"10 reps per side",v:"https://youtube.com/shorts/ABKRrQajZIE"},
+  {n:"Pallof Rotation",r:"10 reps per side",v:"https://youtube.com/shorts/nbbkibIUTSc"},
+  {n:"External Rotation",r:"10 reps",v:"https://youtube.com/shorts/y0zmesZewlA"},
+  {n:"Scapula Push Plus",r:"10 reps",v:"https://youtube.com/shorts/-kcan1ahMxk"}
+];
+
+/* ══════════════════════════════════════════════════
+   LOCAL STORAGE — v4 schema with history
+══════════════════════════════════════════════════ */
+const LS_KEY='belghamdi_v5';
+
+function saveToLS(){
+  try{
+    localStorage.setItem(LS_KEY,JSON.stringify({
+      setsData,doneSets,cur,history,savedAt:new Date().toISOString()
+    }));
+    flashSave();
+  }catch(e){}
+}
+
+function loadFromLS(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw) return false;
+    const p=JSON.parse(raw);
+    if(p.setsData) setsData=p.setsData;
+    if(p.doneSets) doneSets=p.doneSets;
+    if(p.cur&&W[p.cur]) cur=p.cur;
+    if(p.history) history=p.history;
+    if(p.savedAt){
+      const d=new Date(p.savedAt);
+      const ls=document.getElementById('lastSession');
+      ls.innerHTML=`آخر جلسة: <span>${d.toLocaleDateString('ar-EG',{weekday:'long',month:'short',day:'numeric'})}</span>`;
+      ls.classList.add('show');
+    }
+    return true;
+  }catch(e){return false}
+}
+
+function clearAllData(){
+  if(!confirm('هتمسح كل البيانات والتاريخ. متأكد؟')) return;
+  localStorage.removeItem(LS_KEY);
+  setsData={};doneSets={};history={};
+  days.forEach(d=>initDay(d));
+  document.getElementById('lastSession').classList.remove('show');
+  renderAll();
+  showToast('🗑️','تم مسح البيانات');
+}
+
+let saveTimeout;
+function flashSave(){
+  const el=document.getElementById('saveIndicator');
+  el.classList.add('show');
+  clearTimeout(saveTimeout);
+  saveTimeout=setTimeout(()=>el.classList.remove('show'),1500);
+}
+
+/* ══════════════════════════════════════════════════
+   HAPTIC / TOAST / RIPPLE
+══════════════════════════════════════════════════ */
+function haptic(t='light'){
+  try{if(navigator.vibrate)t==='light'?navigator.vibrate(10):t==='medium'?navigator.vibrate(25):navigator.vibrate([15,10,30])}catch(e){}
+}
+let toastTimer;
+function showToast(icon,msg,dur=2200){
+  const t=document.getElementById('toast');
+  document.getElementById('toast-icon').textContent=icon;
+  document.getElementById('toast-msg').textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),dur);
+}
+function addRipple(el,e){
+  const r=document.createElement('span');r.classList.add('ripple');
+  const rect=el.getBoundingClientRect(),size=Math.max(rect.width,rect.height);
+  r.style.cssText=`width:${size}px;height:${size}px;left:${(e.clientX||rect.left+rect.width/2)-rect.left-size/2}px;top:${(e.clientY||rect.top+rect.height/2)-rect.top-size/2}px`;
+  el.appendChild(r);r.addEventListener('animationend',()=>r.remove());
+}
+
+/* ══════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════ */
+let cur="Anterior A",openCards=new Set(),showWU=true;
+let setsData={},doneSets={},timerInt=null,timerSec=0,timerTotal=0;
+// history: { "Anterior A": [ { date, sets:[ [{w,r},...], ... ] }, ... ] }
+let history={};
+const days=Object.keys(W);
+
+function initDay(d){
+  if(!setsData[d]){
+    setsData[d]={};doneSets[d]={};
+    W[d].ex.forEach((e,i)=>{
+      setsData[d][i]=Array.from({length:e.s},()=>({w:"",r:""}));
+      doneSets[d][i]=[];
+    });
+  }
+  if(!history[d]) history[d]=[];
+}
+
+function totalSets(d){return W[d].ex.reduce((a,e,i)=>a+setsData[d][i].length,0)}
+function doneSetsCount(d){return W[d].ex.reduce((a,e,i)=>a+doneSets[d][i].length,0)}
+function pct(d){const t=totalSets(d);return t?Math.round(doneSetsCount(d)/t*100):0}
+
+/* ── get prev session for comparison ── */
+function getPrevSession(d){
+  const h=history[d];
+  return h&&h.length>0?h[h.length-1]:null;
+}
+
+/* get best weight ever for exercise i in day d */
+function getBestEver(d,ei){
+  const h=history[d];
+  if(!h||!h.length) return null;
+  let best=0;
+  h.forEach(sess=>{
+    const sets=sess.sets[ei];
+    if(sets) sets.forEach(s=>{const w=parseFloat(s.w);if(w>best)best=w});
+  });
+  return best>0?best:null;
+}
+
+/* ══════════════════════════════════════════════════
+   RENDER
+══════════════════════════════════════════════════ */
+function renderNav(){
+  document.getElementById("dayNav").innerHTML=days.map(d=>{
+    const p=pct(d),done=doneSetsCount(d),tot=totalSets(d);
+    const cls="day-btn"+(d===cur?" active":p>0?" has-progress":"");
+    const typeLabel=W[d].type==="ant"?"أمامي":"خلفي";
+    return`<button class="${cls}" onclick="switchDay('${d}')">
+      <span class="day-en">${d}</span>
+      <span class="day-ar">${W[d].ar}</span>
+      <span class="day-done">${p>0?done+"/"+tot+" مجاميع":typeLabel}</span>
+    </button>`;
+  }).join("");
+}
+
+function renderHeroStats(){
+  const d=cur,p=pct(d),done=doneSetsCount(d),tot=totalSets(d);
+  document.getElementById("hs-sets").textContent=done;
+  document.getElementById("hs-total").textContent=tot;
+  document.getElementById("hs-pct").textContent=p+"%";
+  document.getElementById("progFill").style.width=p+"%";
+  document.getElementById("progPct").textContent=p+"%";
+}
+
+function renderWarmup(){
+  document.getElementById("warmupArea").innerHTML=`
+  <div class="warmup-card">
+    <div class="warmup-head">
+      <div class="warmup-title-wrap">
+        <span class="warmup-icon">🔥</span>
+        <div><div class="warmup-title">Warm-Up Protocol</div><div class="warmup-sub">تسخين عام قبل التمرين</div></div>
+      </div>
+      <button class="warmup-toggle" onclick="toggleWU()">${showWU?"إخفاء":"إظهار"}</button>
+    </div>
+    ${showWU?`<div class="warmup-grid">${WU_EX.map(x=>`<div class="wu-item"><div class="wu-name">${x.n}</div><div class="wu-reps">${x.r}</div>${x.v?`<a href="${x.v}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:10px;color:#FF4444;text-decoration:none;font-family:var(--font-mono)"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7s-.3-1.9-1.2-2.7c-1.1-1.2-2.4-1.2-3-1.3C16.2 3 12 3 12 3s-4.2 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5.1 1 7 1 7S.7 9.1.7 11.2v2c0 2 .3 4.1.3 4.1s.3 1.9 1.2 2.7c1.1 1.2 2.6 1.1 3.3 1.2C7.2 21.3 12 21.3 12 21.3s4.2 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.7 1.2-2.7s.3-2.1.3-4.1v-2C23.3 9.1 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>فيديو</a>`:""}
+</div>`).join("")}</div>`:""}
+  </div>`;
+}
+function toggleWU(){showWU=!showWU;renderWarmup()}
+
+function renderStats(){
+  const d=cur,total=totalSets(d),done=doneSetsCount(d),rem=total-done;
+  const sess=history[d]||[];
+  document.getElementById("statsArea").innerHTML=`
+  <div class="stats-grid">
+    <div class="stat-c"><div class="stat-v">${total}</div><div class="stat-l">إجمالي المجاميع</div></div>
+    <div class="stat-c"><div class="stat-v" style="color:var(--accent2)">${done}</div><div class="stat-l">مكتملة</div></div>
+    <div class="stat-c"><div class="stat-v" style="color:var(--pr)">${sess.length}</div><div class="stat-l">جلسات مسجّلة</div></div>
+  </div>`;
+}
+
+function renderExercises(){
+  const d=cur,typeLabel=W[d].type==="ant"?"ant-badge":"post-badge";
+  const prev=getPrevSession(d);
+  let html=`<div class="section-hd">
+    <h2>${W[d].ar}</h2>
+    <span class="section-badge">${W[d].ex.length} تمارين</span>
+    <span class="section-type ${typeLabel}">${W[d].type==="ant"?"ANTERIOR":"POSTERIOR"}</span>
+  </div>`;
+  if(prev){
+    const prevDate=new Date(prev.date);
+    html+=`<div style="font-size:11px;color:var(--text3);font-family:var(--font-mono);margin-bottom:12px;letter-spacing:.04em;">
+      ↩ مقارنة بجلسة ${prevDate.toLocaleDateString('ar-EG',{month:'short',day:'numeric'})}
+    </div>`;
+  }
+
+  W[d].ex.forEach((e,i)=>{
+    const sets=setsData[d][i],doneArr=doneSets[d][i];
+    const allDone=sets.length>0&&doneArr.length===sets.length;
+    const isOpen=openCards.has(i);
+    const alts=[e.a1,e.a2].filter(a=>a&&a!=="*").join(" / ");
+    const bestEver=getBestEver(d,i);
+    const prevSets=prev&&prev.sets[i]?prev.sets[i]:null;
+
+    // check if current session has a new PR
+    let isPR=false;
+    sets.forEach(s=>{
+      const w=parseFloat(s.w);
+      if(w&&bestEver&&w>bestEver) isPR=true;
+    });
+
+    const setRows=sets.map((s,si)=>{
+      const done=doneArr.includes(si);
+      const pw=prevSets&&prevSets[si]?parseFloat(prevSets[si].w)||0:null;
+      const cw=parseFloat(s.w)||0;
+      let prevHTML='<div class="set-prev prev-new"><span class="set-prev-lbl">أول مرة</span></div>';
+      if(pw!==null){
+        if(cw>pw) prevHTML=`<div class="set-prev prev-up"><span class="set-prev-val">↑${pw}</span><span class="set-prev-lbl">سابق</span></div>`;
+        else if(cw<pw&&cw>0) prevHTML=`<div class="set-prev prev-down"><span class="set-prev-val">↓${pw}</span><span class="set-prev-lbl">سابق</span></div>`;
+        else prevHTML=`<div class="set-prev prev-same"><span class="set-prev-val">${pw}</span><span class="set-prev-lbl">سابق</span></div>`;
+      }
+      return`<div class="set-row${done?" done-row":""}" id="srow-${i}-${si}">
+        <div class="swipe-bg right">✓ تم</div>
+        <div class="swipe-bg left">↺ إلغاء</div>
+        <div class="set-num">${si+1}</div>
+        <input class="set-in${done?" done-in":""}" type="number" min="0" placeholder="kg" value="${s.w}" oninput="saveSet(${i},${si},'w',this.value)">
+        <input class="set-in${done?" done-in":""}" type="number" min="0" placeholder="${e.r}" value="${s.r}" oninput="saveSet(${i},${si},'r',this.value)">
+        ${prevHTML}
+        <button class="set-tick${done?" done":""}" id="tick-${i}-${si}" onpointerdown="startLongPress(${i},${si},this,event)" onpointerup="endLongPress()" onpointerleave="endLongPress()" onclick="tickSetBtn(this,${i},${si},event)"><div class="lp-ring"></div>✓</button>
+      </div>`;
+    }).join("");
+
+    html+=`<div class="ex-card${allDone?" done":""}" id="card${i}" style="animation-delay:${i*0.05}s">
+      <div class="ex-header" onclick="toggleCard(${i})">
+        <div class="ex-num" id="exnum${i}">${allDone?"✓":i+1}</div>
+        <div class="ex-info">
+          <div class="ex-name">${e.n}</div>
+          <div class="ex-sub">
+            <span class="pill pill-s">${sets.length} SET</span>
+            <span class="pill pill-r">${e.r} REPS</span>
+            ${e.wu!=="0"?`<span class="pill pill-wu">WU ${e.wu}</span>`:""}
+            ${e.rest>0?`<span class="pill pill-rest">${Math.floor(e.rest/60)}m REST</span>`:""}
+            ${isPR?`<span class="pill pill-pr">🏅 PR</span>`:""}
+            ${bestEver?`<span class="pill" style="background:rgba(255,255,255,.04);color:var(--text3);border:0.5px solid var(--border)">MAX ${bestEver}kg</span>`:""}
+          </div>
+        </div>
+        <div class="ex-chevron${isOpen?" open":""}" id="chev${i}">▼</div>
+      </div>
+      <div class="ex-body${isOpen?" open":""}" id="body${i}">
+        <div class="sets-area">
+          <div class="sets-cols">
+            <div class="col-hd">#</div>
+            <div class="col-hd">وزن (kg)</div>
+            <div class="col-hd">عدات</div>
+            <div class="col-hd" style="font-size:9px">سابق</div>
+            <div class="col-hd"></div>
+          </div>
+          ${setRows}
+          <button class="add-set" onclick="addSet(${i})">+ مجموعة إضافية</button>
+        </div>
+        <div class="ex-footer">
+          ${e.note?`<div class="note-block"><span class="note-icon">💡</span><span>${e.note}</span></div>`:""}
+          ${e.v?`<a href="${e.v}" target="_blank" class="yt-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7s-.3-1.9-1.2-2.7c-1.1-1.2-2.4-1.2-3-1.3C16.2 3 12 3 12 3s-4.2 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5.1 1 7 1 7S.7 9.1.7 11.2v2c0 2 .3 4.1.3 4.1s.3 1.9 1.2 2.7c1.1 1.2 2.6 1.1 3.3 1.2C7.2 21.3 12 21.3 12 21.3s4.2 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.7 1.2-2.7s.3-2.1.3-4.1v-2C23.3 9.1 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>
+            شوف الفيديو التعليمي
+          </a>`:""}
+          ${(e.a1&&e.a1v)||(e.a2&&e.a2v)?`
+            <div class="yt-alts-lbl">فيديوهات البدائل</div>
+            <div class="yt-alts">
+              ${e.a1&&e.a1v?`<a href="${e.a1v}" target="_blank" class="yt-alt">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7s-.3-1.9-1.2-2.7c-1.1-1.2-2.4-1.2-3-1.3C16.2 3 12 3 12 3s-4.2 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5.1 1 7 1 7S.7 9.1.7 11.2v2c0 2 .3 4.1.3 4.1s.3 1.9 1.2 2.7c1.1 1.2 2.6 1.1 3.3 1.2C7.2 21.3 12 21.3 12 21.3s4.2 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.7 1.2-2.7s.3-2.1.3-4.1v-2C23.3 9.1 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>
+                ${e.a1}
+              </a>`:""}
+              ${e.a2&&e.a2v?`<a href="${e.a2v}" target="_blank" class="yt-alt">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7s-.3-1.9-1.2-2.7c-1.1-1.2-2.4-1.2-3-1.3C16.2 3 12 3 12 3s-4.2 0-6.8.1c-.6.1-1.9.1-3 1.3C1.3 5.1 1 7 1 7S.7 9.1.7 11.2v2c0 2 .3 4.1.3 4.1s.3 1.9 1.2 2.7c1.1 1.2 2.6 1.1 3.3 1.2C7.2 21.3 12 21.3 12 21.3s4.2 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.7 1.2-2.7s.3-2.1.3-4.1v-2C23.3 9.1 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/></svg>
+                ${e.a2}
+              </a>`:""}
+            </div>`:""}
+          ${(e.a1&&!e.a1v)||(e.a2&&!e.a2v)?`<div class="alts-row"><span class="alts-label">البدائل:</span> <strong>${[e.a1&&!e.a1v?e.a1:"",e.a2&&!e.a2v?e.a2:""].filter(Boolean).join(" / ")}</strong></div>`:""}
+          ${e.rest>0?`<button class="rest-btn" onclick="startRest(${e.rest})">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            ابدأ وقت الراحة — ${Math.floor(e.rest/60)} دقيقة
+          </button>`:""}
+        </div>
+      </div>
+    </div>`;
+  });
+  document.getElementById("exArea").innerHTML=html;
+}
+
+/* ══════════════════════════════════════════════════
+   INTERACTIONS
+══════════════════════════════════════════════════ */
+function toggleCard(i){
+  if(openCards.has(i))openCards.delete(i);else openCards.add(i);
+  const body=document.getElementById("body"+i),chev=document.getElementById("chev"+i);
+  if(body){body.classList.toggle("open",openCards.has(i));chev.classList.toggle("open",openCards.has(i))}
+  haptic('light');
+}
+function saveSet(ei,si,field,val){setsData[cur][ei][si][field]=val;saveToLS()}
+function addSet(ei){setsData[cur][ei].push({w:"",r:""});renderAll();haptic('light')}
+
+function tickSetBtn(btn,ei,si,e){
+  if(e)e.stopPropagation();
+  if(longPressTriggered){longPressTriggered=false;return}
+  addRipple(btn,e||{});
+  haptic('medium');
+  // flash animation
+  btn.classList.remove('just-ticked');
+  void btn.offsetWidth;
+  btn.classList.add('just-ticked');
+  tickSet(ei,si);
+}
+
+function tickSet(ei,si){
+  const arr=doneSets[cur][ei],pos=arr.indexOf(si);
+  if(pos>=0){arr.splice(pos,1)}
+  else{
+    arr.push(si);
+    if(W[cur].ex[ei].rest>0) startRest(W[cur].ex[ei].rest);
+    // burst at tick button
+    const tickEl=document.getElementById(`tick-${ei}-${si}`);
+    if(tickEl) setTimeout(()=>burstAtElement(tickEl,false),50);
+    if(arr.length===setsData[cur][ei].length){
+      haptic('success');
+      // check PR
+      const bestEver=getBestEver(cur,ei);
+      const curBest=Math.max(...setsData[cur][ei].map(s=>parseFloat(s.w)||0));
+      if(bestEver&&curBest>bestEver){
+        showToast('🏅',`ركورد جديد! ${W[cur].ex[ei].n} — ${curBest}kg`,3000);
+        const card=document.getElementById("card"+ei);
+        if(card)burstAtElement(card,true);
+      } else {
+        showToast('💪',W[cur].ex[ei].n+' — تمام!');
+      }
+      const card=document.getElementById("card"+ei);
+      setTimeout(()=>{if(card){card.classList.add('just-completed');setTimeout(()=>card.classList.remove('just-completed'),700)}},50);
+    }
+  }
+  openCards.add(ei);
+  renderAll();
+  saveToLS();
+}
+
+function renderAll(){
+  renderNav();renderHeroStats();renderStats();renderExercises();
+  document.getElementById("doneBanner").classList.remove("show");
+}
+function switchDay(d){haptic('light');cur=d;openCards.clear();initDay(d);renderAll()}
+
+/* ══════════════════════════════════════════════════
+   TIMER
+══════════════════════════════════════════════════ */
+function startRest(s){
+  if(timerInt)clearInterval(timerInt);
+  timerSec=s;timerTotal=s;
+  const bar=document.getElementById("timerBar");bar.classList.add("on");
+  updateTimer();
+  timerInt=setInterval(()=>{
+    timerSec--;
+    if(timerSec<=0){clearInterval(timerInt);bar.classList.remove("on");haptic('success');showToast('⏰','انتهى وقت الراحة — ابدأ!')}
+    else{updateTimer();if(timerSec===10)haptic('medium')}
+  },1000);
+  bar.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function updateTimer(){
+  const m=Math.floor(timerSec/60),s=timerSec%60;
+  const el=document.getElementById("timerCount");
+  el.textContent=m+":"+(s<10?"0":"")+s;
+  el.classList.toggle("urgent",timerSec<=10);
+  document.getElementById("timerProgFill").style.width=(timerTotal>0?(timerSec/timerTotal)*100:0)+"%";
+}
+function skipRest(){if(timerInt)clearInterval(timerInt);document.getElementById("timerBar").classList.remove("on");haptic('light')}
+
+/* ══════════════════════════════════════════════════
+   FINISH — saves to history
+══════════════════════════════════════════════════ */
+function finishDay(){
+  haptic('success');
+  // snapshot current sets into history
+  const snapshot={
+    date:new Date().toISOString(),
+    sets:{}
+  };
+  W[cur].ex.forEach((e,i)=>{
+    snapshot.sets[i]=setsData[cur][i].map(s=>({w:s.w,r:s.r}));
+  });
+  if(!history[cur]) history[cur]=[];
+  history[cur].push(snapshot);
+  // keep last 10 sessions only
+  if(history[cur].length>10) history[cur].shift();
+
+  const banner=document.getElementById("doneBanner");
+  banner.classList.add("show");
+  const now=new Date();
+  document.getElementById("doneDate").textContent=
+    now.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+
+    ' — '+now.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  banner.scrollIntoView({behavior:"smooth"});
+  saveToLS();
+  showToast('🏆','الجلسة اتحفظت في السجل!',3000);
+  // BIG confetti burst
+  setTimeout(()=>{
+    spawnParticles(window.innerWidth/2,window.innerHeight/2,80,true);
+  },300);
+}
+
+/* ══════════════════════════════════════════════════
+   EXPORT
+══════════════════════════════════════════════════ */
+let exportDay=null;
+
+function openExport(){
+  exportDay=cur;
+  const modal=document.getElementById('exportModal');
+  modal.classList.add('open');
+  renderExportTabs();
+  renderExportPreview();
+}
+function closeExport(){document.getElementById('exportModal').classList.remove('open')}
+document.getElementById('exportModal').addEventListener('click',e=>{if(e.target===document.getElementById('exportModal'))closeExport()});
+
+function renderExportTabs(){
+  document.getElementById('exportTabs').innerHTML=days.map(d=>
+    `<div class="modal-day-tab${d===exportDay?" active":""}" onclick="setExportDay('${d}')">${d}</div>`
+  ).join('');
+}
+function setExportDay(d){exportDay=d;renderExportTabs();renderExportPreview()}
+
+function buildSummaryText(d){
+  const now=new Date();
+  const dayData=W[d];
+  const prev=getPrevSession(d);
+  let txt=`╔══════════════════════════════╗\n`;
+  txt+=`  BELGHAMDI PRO TRACKER\n`;
+  txt+=`  ${d} — ${dayData.ar}\n`;
+  txt+=`  ${now.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}\n`;
+  txt+=`╚══════════════════════════════╝\n\n`;
+
+  const done=doneSetsCount(d),tot=totalSets(d);
+  txt+=`📊 التقدم: ${done}/${tot} مجاميع (${pct(d)}%)\n`;
+  txt+=`📅 الجلسات المسجّلة: ${(history[d]||[]).length}\n\n`;
+  txt+=`─────────────────────────────\n`;
+
+  W[d].ex.forEach((e,i)=>{
+    const sets=setsData[d][i];
+    const doneArr=doneSets[d][i];
+    const allDone=doneArr.length===sets.length&&sets.length>0;
+    const bestEver=getBestEver(d,i);
+    txt+=`\n${allDone?"✅":"⬜"} ${e.n}\n`;
+    if(bestEver) txt+=`   🏅 أعلى وزن سابق: ${bestEver} kg\n`;
+    sets.forEach((s,si)=>{
+      const isDone=doneArr.includes(si);
+      const pw=prev&&prev.sets[i]&&prev.sets[i][si]?prev.sets[i][si].w:'—';
+      const arrow=pw!=='—'&&s.w?(parseFloat(s.w)>parseFloat(pw)?'↑':parseFloat(s.w)<parseFloat(pw)?'↓':'='):'';
+      txt+=`   Set ${si+1}: ${s.w||'—'} kg × ${s.r||'—'} reps ${isDone?"✓":""} ${arrow?`(سابق: ${pw}kg ${arrow})`:"(جلسة أولى)"}\n`;
+    });
+  });
+
+  if(prev){
+    const prevDate=new Date(prev.date);
+    txt+=`\n─────────────────────────────\n`;
+    txt+=`↩ مقارنة بجلسة: ${prevDate.toLocaleDateString('ar-EG',{weekday:'long',month:'long',day:'numeric'})}\n`;
+  }
+  txt+=`\n══ Belghamdi Pro Tracker ══\n`;
+  return txt;
+}
+
+function renderExportPreview(){
+  document.getElementById('exportPreview').textContent=buildSummaryText(exportDay);
+}
+
+function copyExport(){
+  const txt=buildSummaryText(exportDay);
+  navigator.clipboard.writeText(txt).then(()=>{
+    showToast('📋','تم النسخ!');
+    haptic('success');
+  }).catch(()=>{
+    // fallback
+    const ta=document.createElement('textarea');
+    ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    showToast('📋','تم النسخ!');
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   v6: PARTICLE CONFETTI SYSTEM
+══════════════════════════════════════════════════ */
+const canvas=document.getElementById('particleCanvas');
+const ctx=canvas.getContext('2d');
+let particles=[];
+let animFrame=null;
+
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+window.addEventListener('resize',resizeCanvas);resizeCanvas();
+
+function spawnParticles(x,y,count=18,big=false){
+  const colors=['#1D9E75','#15C98A','#D4A843','#F5D080','#E8F5F0','#8BB8A8','#fff'];
+  for(let i=0;i<count;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=big?(3+Math.random()*7):(2+Math.random()*5);
+    particles.push({
+      x,y,
+      vx:Math.cos(angle)*speed,
+      vy:Math.sin(angle)*speed-(big?4:2),
+      r:big?(4+Math.random()*6):(2+Math.random()*4),
+      color:colors[Math.floor(Math.random()*colors.length)],
+      alpha:1,
+      rot:Math.random()*Math.PI*2,
+      rotV:(Math.random()-.5)*.2,
+      shape:Math.random()>.5?'circle':'rect',
+      life:1
+    });
+  }
+  canvas.classList.add('active');
+  if(!animFrame)animateParticles();
+}
+
+function animateParticles(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles=particles.filter(p=>p.alpha>0.02);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.18;p.vx*=0.98;
+    p.alpha-=0.018;p.rot+=p.rotV;
+    ctx.save();ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;
+    ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+    if(p.shape==='circle'){ctx.beginPath();ctx.arc(0,0,p.r,0,Math.PI*2);ctx.fill();}
+    else{ctx.fillRect(-p.r,-p.r/2,p.r*2,p.r);}
+    ctx.restore();
+  });
+  if(particles.length>0){animFrame=requestAnimationFrame(animateParticles);}
+  else{animFrame=null;canvas.classList.remove('active');}
+}
+
+function burstAtElement(el,big=false){
+  const rect=el.getBoundingClientRect();
+  spawnParticles(rect.left+rect.width/2,rect.top+rect.height/2,big?40:20,big);
+}
+
+/* ══════════════════════════════════════════════════
+   v6: LONG PRESS (reset set on hold 700ms)
+══════════════════════════════════════════════════ */
+let lpTimer=null,longPressTriggered=false,lpRingTimer=null;
+
+function startLongPress(ei,si,btn,e){
+  endLongPress();
+  longPressTriggered=false;
+  // only on done sets
+  if(!btn.classList.contains('done')) return;
+  btn.classList.add('long-pressing');
+  const ring=btn.querySelector('.lp-ring');
+  if(ring){
+    let deg=0;
+    lpRingTimer=setInterval(()=>{
+      deg+=6;ring.style.background=`conic-gradient(#E05252 ${deg}%,transparent ${deg}%)`;
+    },40);
+  }
+  lpTimer=setTimeout(()=>{
+    longPressTriggered=true;
+    endLongPress();
+    haptic('success');
+    // undo the set
+    const arr=doneSets[cur][ei];
+    const pos=arr.indexOf(si);
+    if(pos>=0){arr.splice(pos,1);}
+    renderAll();saveToLS();
+    showToast('↺','تم إلغاء السيت');
+  },700);
+}
+
+function endLongPress(){
+  clearTimeout(lpTimer);clearInterval(lpRingTimer);
+  document.querySelectorAll('.set-tick.long-pressing').forEach(b=>{
+    b.classList.remove('long-pressing');
+    const r=b.querySelector('.lp-ring');
+    if(r)r.style.background='';
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   v6: SWIPE TO TICK
+══════════════════════════════════════════════════ */
+let swipeStart=null;
+document.addEventListener('touchstart',e=>{
+  const row=e.target.closest('.set-row');
+  if(!row||e.target.closest('input, button'))return;
+  swipeStart={x:e.touches[0].clientX,y:e.touches[0].clientY,row,moved:false};
+},{ passive:true });
+
+document.addEventListener('touchmove',e=>{
+  if(!swipeStart)return;
+  const dx=e.touches[0].clientX-swipeStart.x;
+  const dy=e.touches[0].clientY-swipeStart.y;
+  if(Math.abs(dy)>Math.abs(dx))return;
+  swipeStart.moved=true;
+  const clamped=Math.max(-80,Math.min(80,dx));
+  swipeStart.row.style.transform=`translateX(${clamped}px)`;
+  const rbg=swipeStart.row.querySelector('.swipe-bg.right');
+  const lbg=swipeStart.row.querySelector('.swipe-bg.left');
+  if(rbg)rbg.style.opacity=Math.max(0,dx/60);
+  if(lbg)lbg.style.opacity=Math.max(0,-dx/60);
+},{ passive:true });
+
+document.addEventListener('touchend',e=>{
+  if(!swipeStart)return;
+  const row=swipeStart.row;
+  const dx=swipeStart.x-e.changedTouches[0].clientX;
+  row.style.transition='transform .25s cubic-bezier(.34,1.2,.64,1)';
+  row.style.transform='translateX(0)';
+  const rbg=row.querySelector('.swipe-bg.right');
+  const lbg=row.querySelector('.swipe-bg.left');
+  if(rbg)rbg.style.opacity=0;
+  if(lbg)lbg.style.opacity=0;
+  setTimeout(()=>row.style.transition='',300);
+
+  if(swipeStart.moved&&Math.abs(dx)<-50){
+    // swiped right — tick
+    const m=row.id.match(/srow-(\d+)-(\d+)/);
+    if(m){
+      const btn=document.getElementById(`tick-${m[1]}-${m[2]}`);
+      if(btn)tickSetBtn(btn,+m[1],+m[2],null);
+    }
+  } else if(swipeStart.moved&&Math.abs(dx)>50){
+    // swiped left — undo
+    const m=row.id.match(/srow-(\d+)-(\d+)/);
+    if(m){
+      const arr=doneSets[cur][+m[1]];
+      const pos=arr.indexOf(+m[2]);
+      if(pos>=0){arr.splice(pos,1);haptic('light');renderAll();saveToLS();showToast('↺','تم إلغاء السيت');}
+    }
+  }
+  swipeStart=null;
+});
+
+/* ══════════════════════════════════════════════════
+   v6: ALARM SYSTEM
+══════════════════════════════════════════════════ */
+let alarms=[]; // [{id,time,label,on}]
+let alarmCheckInt=null;
+let currentRingId=null;
+let alarmAudio=null;
+
+function loadAlarms(){
+  try{const s=localStorage.getItem('belghamdi_alarms');if(s)alarms=JSON.parse(s);}catch(e){}
+}
+function saveAlarms(){
+  try{localStorage.setItem('belghamdi_alarms',JSON.stringify(alarms));}catch(e){}
+}
+function startAlarmCheck(){
+  if(alarmCheckInt)return;
+  alarmCheckInt=setInterval(()=>{
+    const now=new Date();
+    const hm=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+    alarms.forEach(a=>{
+      if(a.on&&a.time===hm&&currentRingId!==a.id){
+        currentRingId=a.id;
+        ringAlarm(a);
+      }
+    });
+    // reset currentRingId when minute passes
+    if(currentRingId){
+      const ringAlarmObj=alarms.find(a=>a.id===currentRingId);
+      if(ringAlarmObj&&ringAlarmObj.time!==hm)currentRingId=null;
+    }
+  },10000); // check every 10s
+}
+
+function ringAlarm(alarm){
+  haptic('success');
+  document.getElementById('ringTime').textContent=formatAlarmTime(alarm.time);
+  document.getElementById('ringLabel').textContent=alarm.label||'وقت التمرين! 💪';
+  document.getElementById('alarmRing').classList.add('ringing');
+  // play beep using Web Audio
+  playAlarmSound();
+}
+
+function playAlarmSound(){
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();
+    let t=0;
+    [880,880,880].forEach((freq,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.connect(g);g.connect(ac.destination);
+      o.frequency.value=freq;o.type='sine';
+      g.gain.setValueAtTime(0,.0);g.gain.linearRampToValueAtTime(.4,t+.05);
+      g.gain.linearRampToValueAtTime(0,t+.35);
+      o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.4);
+      t+=.45;
+    });
+  }catch(e){}
+}
+
+function dismissAlarm(){
+  haptic('light');
+  document.getElementById('alarmRing').classList.remove('ringing');
+}
+
+function openAlarmModal(){
+  haptic('light');
+  document.getElementById('alarmModal').classList.add('open');
+  renderAlarmList();
+}
+function closeAlarmModal(){
+  document.getElementById('alarmModal').classList.remove('open');
+}
+document.getElementById('alarmModal').addEventListener('click',e=>{if(e.target===document.getElementById('alarmModal'))closeAlarmModal()});
+
+function setAlarmPreset(t){
+  document.getElementById('alarmTimeInput').value=t;
+  document.querySelectorAll('.alarm-preset').forEach(p=>p.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function formatAlarmTime(t){
+  const[h,m]=t.split(':').map(Number);
+  const ampm=h>=12?'م':'ص';
+  const h12=h%12||12;
+  return`${h12}:${m.toString().padStart(2,'0')} ${ampm}`;
+}
+
+function addAlarm(){
+  const t=document.getElementById('alarmTimeInput').value;
+  const lbl=document.getElementById('alarmLabelInput').value.trim();
+  if(!t){showToast('⚠️','اختار وقت المنبه');return;}
+  const id=Date.now();
+  alarms.push({id,time:t,label:lbl||'وقت التمرين',on:true});
+  saveAlarms();
+  renderAlarmList();
+  updateAlarmHeroBtn();
+  haptic('success');
+  showToast('⏰',`منبه اتضاف — ${formatAlarmTime(t)}`);
+  document.getElementById('alarmLabelInput').value='';
+}
+
+function toggleAlarm(id){
+  const a=alarms.find(x=>x.id===id);
+  if(a){a.on=!a.on;saveAlarms();renderAlarmList();updateAlarmHeroBtn();haptic('light');}
+}
+
+function deleteAlarm(id){
+  alarms=alarms.filter(x=>x.id!==id);
+  saveAlarms();renderAlarmList();updateAlarmHeroBtn();haptic('light');
+  showToast('🗑️','تم حذف المنبه');
+}
+
+function renderAlarmList(){
+  const el=document.getElementById('alarmList');
+  if(!alarms.length){el.innerHTML=`<div style="text-align:center;color:var(--text3);font-size:12px;font-family:var(--font-mono);padding:12px">لا يوجد منبهات — أضف واحد ↑</div>`;return;}
+  el.innerHTML=alarms.map(a=>`
+    <div class="alarm-item">
+      <div class="alarm-item-time">${formatAlarmTime(a.time)}</div>
+      <div class="alarm-item-label">${a.label||'وقت التمرين'}</div>
+      <div class="alarm-item-toggle${a.on?' on':''}" onclick="toggleAlarm(${a.id})"></div>
+      <div class="alarm-item-del" onclick="deleteAlarm(${a.id})">✕</div>
+    </div>
+  `).join('');
+}
+
+function updateAlarmHeroBtn(){
+  const btn=document.getElementById('alarmHeroBtn');
+  const lbl=document.getElementById('alarmBtnLabel');
+  const active=alarms.filter(a=>a.on);
+  if(active.length>0){
+    btn.classList.add('has-alarm');
+    lbl.textContent=`منبه (${active.length})`;
+  } else {
+    btn.classList.remove('has-alarm');
+    lbl.textContent='منبه';
+  }
+}
+
+// Load alarms and start check
+loadAlarms();
+startAlarmCheck();
+days.forEach(d=>initDay(d));
+const restored=loadFromLS();
+days.forEach(d=>initDay(d));
+renderNav();renderHeroStats();renderWarmup();renderStats();renderExercises();
+if(restored) showToast('💾','تم استرجاع بياناتك');
+updateAlarmHeroBtn();
+</script>
+</html>
